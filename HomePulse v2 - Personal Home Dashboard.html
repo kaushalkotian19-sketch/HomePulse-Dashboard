@@ -1,0 +1,2348 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HomePulse v2 — Personal Home Dashboard</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#070b14',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Base dark glassmorphic styling */
+    html, body {
+      background-color: #070b14;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Ambient neon mesh background */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(6, 182, 212, 0.13) 0%, transparent 40%),
+        radial-gradient(circle at 90% 15%, rgba(139, 92, 246, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 18% 82%, rgba(245, 158, 11, 0.10) 0%, transparent 42%),
+        radial-gradient(circle at 85% 85%, rgba(16, 185, 129, 0.10) 0%, transparent 42%),
+        #070b14;
+    }
+
+    /* Frosted glass surfaces */
+    .glass-card {
+      background: linear-gradient(145deg, rgba(20, 28, 45, 0.78), rgba(11, 16, 28, 0.88));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.7);
+    }
+
+    .glass-sub {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .glass-nav {
+      background: rgba(10, 15, 26, 0.88);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .glass-input {
+      background: rgba(7, 11, 20, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .glass-input:focus {
+      outline: none;
+      border-color: rgba(6, 182, 212, 0.65);
+      box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.16);
+    }
+
+    /* Progress ring animation */
+    .ring-progress {
+      transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    /* View fade-in */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-view {
+      animation: fadeSlideUp 0.24s ease-out forwards;
+    }
+
+    /* Urgent pulse for 25-day gas booking */
+    @keyframes urgentPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(244, 63, 94, 0); }
+    }
+    .urgent-pulse {
+      animation: urgentPulse 2s infinite;
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 999px; }
+
+    /* Dark mode date picker icon */
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85);
+      cursor: pointer;
+    }
+
+    /* Safe bottom spacing for mobile bottom nav */
+    .safe-bottom-pad {
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+    @media (min-width: 768px) {
+      .safe-bottom-pad {
+        padding-bottom: 3rem;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+  <!-- Ambient Background -->
+  <div class="ambient-bg"></div>
+
+  <!-- Main App Container -->
+  <div class="max-w-5xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6 safe-bottom-pad">
+
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-2 mb-5">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Brand Icon -->
+        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-cyan-400 via-violet-500 to-emerald-400 p-[1.5px] shadow-lg shadow-cyan-500/15 shrink-0">
+          <div class="w-full h-full rounded-[14px] bg-[#0a0f1c] flex items-center justify-center">
+            <svg class="w-5 h-5 sm:w-6 sm:h-6 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10.5L12 3l9 7.5" />
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+              <path d="M9 15h2l1-3 2 5 1-2h2" class="text-emerald-400" stroke="currentColor" />
+            </svg>
+          </div>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-2xl font-extrabold tracking-tight text-white truncate">HomePulse</h1>
+            <span class="relative flex h-2.5 w-2.5 shrink-0" title="Live Local Sync">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
+            </span>
+          </div>
+          <div id="header-date-pill" class="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-400 font-medium truncate">
+            Loading date...
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop Top Navigation Pills (md and up) -->
+      <nav class="hidden md:flex items-center gap-1 glass-card rounded-2xl p-1.5" aria-label="Primary Navigation">
+        <button type="button" data-tab="home" class="nav-tab-desktop px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Home</span>
+        </button>
+        <button type="button" data-tab="gas" class="nav-tab-desktop px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c1 3 4 5.5 4 9a4 4 0 1 1-8 0c0-1.5.5-2.8 1.3-3.8"/><path d="M8 14h8v6a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-6z"/></svg>
+          <span>Gas</span>
+        </button>
+        <button type="button" data-tab="kitchen" class="nav-tab-desktop px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11h18"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
+          <span>Kitchen</span>
+        </button>
+        <button type="button" data-tab="bills" class="nav-tab-desktop px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          <span>Bills &amp; ₹</span>
+        </button>
+      </nav>
+
+      <!-- Backup Button -->
+      <button
+        id="btn-open-backup"
+        type="button"
+        class="glass-card hover:bg-white/10 active:scale-95 transition-all px-3 py-2.5 rounded-xl flex items-center gap-1.5 text-xs font-semibold text-slate-200 border border-white/10 shrink-0"
+        title="Backup & Restore"
+      >
+        <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        <span>Backup</span>
+      </button>
+    </header>
+
+    <!-- Main Dynamic Content -->
+    <main id="app-content" class="space-y-5">
+      <!-- Rendered dynamically -->
+    </main>
+
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar (4 Tabs) -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 glass-nav px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]" aria-label="Mobile Navigation">
+    <div class="grid grid-cols-4 gap-1 max-w-md mx-auto">
+      <button type="button" data-tab="home" class="nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-xl transition-all">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span class="text-[11px] font-semibold">Home</span>
+      </button>
+      <button type="button" data-tab="gas" class="nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-xl transition-all">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c1 3 4 5.5 4 9a4 4 0 1 1-8 0c0-1.5.5-2.8 1.3-3.8"/><path d="M8 14h8v6a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-6z"/></svg>
+        <span class="text-[11px] font-semibold">Gas</span>
+      </button>
+      <button type="button" data-tab="kitchen" class="nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-xl transition-all">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11h18"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
+        <span class="text-[11px] font-semibold">Kitchen</span>
+      </button>
+      <button type="button" data-tab="bills" class="nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-xl transition-all">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+        <span class="text-[11px] font-semibold">Bills &amp; ₹</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Reusable Modal Overlay -->
+  <div id="modal-overlay" class="fixed inset-0 z-50 hidden items-center justify-center p-3.5 bg-black/75 backdrop-blur-sm">
+    <div id="modal-box" class="glass-card w-full max-w-md rounded-3xl p-5 sm:p-6 border border-white/15 shadow-2xl max-h-[88vh] overflow-y-auto animate-view">
+      <!-- Dynamic modal HTML -->
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-[92%] max-w-sm"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * HomePulse v2 — Personal Home Dashboard
+     * Single-file HTML/CSS/JS with localStorage persistence & JSON Backup/Restore
+     * ============================================================================
+     */
+
+    const STORAGE_KEY = 'homepulse_v2_data';
+
+    const BREAKFAST_CHIPS = [
+      'Urad Dosa', 'Idli', 'Neer Dosa', 'Masala Dosa', 'Upma',
+      'Poha / Avalakki', 'Set Dosa', 'Poori Bhaji', 'Chapati',
+      'Bread Omelette', 'Oats', 'Rava Idli', 'Buns'
+    ];
+
+    const LUNCH_DINNER_CHIPS = [
+      'Rice & Fish Curry', 'Chicken Curry', 'Dal & Rice', 'Sambar Rice',
+      'Veg Pulao', 'Biryani', 'Chapati & Kurma', 'Fried Rice', 'Curd Rice'
+    ];
+
+    const DEFAULT_PREP_MAP = {
+      'urad dosa': 'Soak urad dal & rice / check batter fermentation',
+      'idli': 'Soak urad dal & rice / check batter fermentation',
+      'masala dosa': 'Soak urad dal & rice / keep potato bhaji ingredients ready',
+      'set dosa': 'Soak urad dal, rice & poha / ferment batter tonight',
+      'neer dosa': 'Soak raw rice tonight (4–6 hrs)',
+      'chole': 'Soak chickpeas/chana overnight',
+      'kadala': 'Soak black chana/kadala overnight',
+      'buns': 'Knead banana dough overnight',
+      'appam': 'Grind & ferment batter tonight',
+      'poha / avalakki': 'Keep onions, chillies & curry leaves ready',
+      'upma': 'Keep onions, chillies & curry leaves ready',
+      'rava idli': 'Keep curd & rava ready for morning',
+      'poori bhaji': 'Keep boiled potatoes & wheat flour ready'
+    };
+
+    const EXPENSE_CATEGORIES = [
+      { id: 'emi', label: 'TV EMI', color: '#8b5cf6', bgClass: 'bg-violet-500' },
+      { id: 'bills', label: 'Wi-Fi & Mobile', color: '#06b6d4', bgClass: 'bg-cyan-500' },
+      { id: 'gas', label: 'Gas Cylinder', color: '#f59e0b', bgClass: 'bg-amber-500' },
+      { id: 'groceries', label: 'Groceries & Other', color: '#10b981', bgClass: 'bg-emerald-500' }
+    ];
+
+    // App Runtime State
+    let state = null;
+    let activeTab = 'home';
+    let activeMealType = 'breakfast'; // 'breakfast' | 'lunch' | 'dinner'
+    let selectedMonth = ''; // 'YYYY-MM'
+    let lastSuggestedDish = null;
+
+    // ==========================================================================
+    // DATE & FORMATTING UTILITIES (Local YYYY-MM-DD safe)
+    // ==========================================================================
+
+    function getLocalDateStr(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseLocalDate(dateStr) {
+      if (!dateStr) return new Date();
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return new Date(y, m - 1, d, 12, 0, 0);
+    }
+
+    function addDays(dateStr, days) {
+      const dt = parseLocalDate(dateStr);
+      dt.setDate(dt.getDate() + days);
+      return getLocalDateStr(dt);
+    }
+
+    function addMonths(dateStr, months) {
+      const dt = parseLocalDate(dateStr);
+      const day = dt.getDate();
+      dt.setMonth(dt.getMonth() + months);
+      if (dt.getDate() < day) dt.setDate(0);
+      return getLocalDateStr(dt);
+    }
+
+    function diffDays(startStr, endStr) {
+      const a = parseLocalDate(startStr);
+      const b = parseLocalDate(endStr);
+      return Math.round((b - a) / (1000 * 60 * 60 * 24));
+    }
+
+    function formatDisplayDate(dateStr, includeYear = true) {
+      if (!dateStr) return '—';
+      const dt = parseLocalDate(dateStr);
+      return dt.toLocaleDateString('en-IN', includeYear
+        ? { day: 'numeric', month: 'short', year: 'numeric' }
+        : { day: 'numeric', month: 'short' }
+      );
+    }
+
+    function formatMonthLabel(ymStr) {
+      const [y, m] = ymStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, 1, 12, 0, 0);
+      return dt.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+    }
+
+    function shiftMonth(ymStr, delta) {
+      const [y, m] = ymStr.split('-').map(Number);
+      const dt = new Date(y, m - 1 + delta, 1, 12, 0, 0);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatINR(num) {
+      const val = Number(num) || 0;
+      const isWhole = Math.abs(val - Math.round(val)) < 0.005;
+      return '₹' + val.toLocaleString('en-IN', {
+        minimumFractionDigits: isWhole ? 0 : 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function uid() {
+      return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    // ==========================================================================
+    // INITIAL STATE & PERSISTENCE
+    // ==========================================================================
+
+    function createInitialState() {
+      return {
+        version: 2,
+        gas: {
+          baselineDays: 45,
+          connectedDate: '2026-12-01',
+          lastDeliveryDate: '2026-12-01',
+          provider: 'LPG Cylinder',
+          note: 'Fixed new cylinder',
+          history: []
+        },
+        kitchen: {
+          breakfastChips: [...BREAKFAST_CHIPS],
+          lunchDinnerChips: [...LUNCH_DINNER_CHIPS],
+          customPrepMap: {},
+          prepDoneDates: {}, // { 'YYYY-MM-DD': true } keyed by tomorrow's date
+          meals: [
+            {
+              id: uid(),
+              date: '2026-12-01',
+              type: 'breakfast',
+              dish: 'Urad Dosa',
+              diet: 'veg',
+              note: ''
+            }
+          ],
+          groceries: [
+            { id: uid(), name: 'Urad Dal', price: '', bought: false, loggedToExpense: false },
+            { id: uid(), name: 'Rice', price: '', bought: false, loggedToExpense: false },
+            { id: uid(), name: 'Coconut Oil', price: '', bought: false, loggedToExpense: false },
+            { id: uid(), name: 'Coffee Powder', price: '', bought: false, loggedToExpense: false }
+          ]
+        },
+        emi: {
+          product: 'Sony BRAVIA 2 TV',
+          totalPrice: 59000,
+          downPayment: 10000,
+          monthlyEmi: 3315,
+          totalEmis: 15,
+          dueDay: 3,
+          firstDueDate: '2026-12-03',
+          nextDueDate: '2026-12-03',
+          paidEmis: [], // [{ num, datePaid, dueDate, amount, expenseId }]
+          cashbackAmount: 3315,
+          cashbackAfterEmis: 3,
+          cashbackReceived: false
+        },
+        bills: [
+          {
+            id: 'bill_airtel_black',
+            name: 'Airtel Black (Wi-Fi + DTH)',
+            subtitle: '10101026693494 • 1 Wi-Fi + 1 DTH',
+            amount: 918.92,
+            dueDate: '2026-12-04',
+            cycleType: 'monthly',
+            cycleDays: 30,
+            category: 'bills',
+            actionLabel: 'Mark Paid'
+          },
+          {
+            id: 'bill_airtel_prepaid',
+            name: 'Airtel Prepaid (9591443736)',
+            subtitle: '₹199 Truly Unlimited • 1.6 GB left as of Dec 1',
+            amount: 199,
+            dueDate: '2026-12-14',
+            cycleType: 'days',
+            cycleDays: 28,
+            category: 'bills',
+            actionLabel: 'Mark Recharged'
+          }
+        ],
+        expenses: [
+          // Ad-hoc and auto-logged paid expenses: { id, title, amount, category, date }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const init = createInitialState();
+          saveState(init);
+          return init;
+        }
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.gas || !parsed.kitchen || !parsed.emi || !parsed.bills) {
+          throw new Error('Corrupt state');
+        }
+        return parsed;
+      } catch (err) {
+        const init = createInitialState();
+        saveState(init);
+        return init;
+      }
+    }
+
+    function saveState(nextState = state) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+      } catch (err) {
+        showToast('Unable to save locally.', 'error');
+      }
+    }
+
+    // ==========================================================================
+    // COMPUTED ANALYTICS HELPERS
+    // ==========================================================================
+
+    function getGasMetrics() {
+      const today = getLocalDateStr();
+      const g = state.gas;
+      const elapsedConnected = Math.max(0, diffDays(g.connectedDate, today));
+      const dayNumber = elapsedConnected + 1;
+
+      const daysSinceDelivery = Math.max(0, diffDays(g.lastDeliveryDate, today));
+      const bookEligibleDate = addDays(g.lastDeliveryDate, 25);
+      const daysUntilBook = 25 - daysSinceDelivery;
+      const canBookNow = daysSinceDelivery >= 25;
+
+      const validHist = (g.history || []).filter(h => Number(h.daysLasted) > 0);
+      const avgLifespan = validHist.length > 0
+        ? Math.round(validHist.reduce((s, h) => s + Number(h.daysLasted), 0) / validHist.length)
+        : (Number(g.baselineDays) || 45);
+
+      const totalSpentGas = (g.history || []).reduce((s, h) => s + (Number(h.price) || 0), 0)
+        + state.expenses.filter(e => e.category === 'gas').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+      // Deduplicate gas spend if history price was also logged in expenses
+      const gasExpenseSum = state.expenses
+        .filter(e => e.category === 'gas')
+        .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const historyOnlyGas = (g.history || [])
+        .filter(h => !h.expenseId)
+        .reduce((s, h) => s + (Number(h.price) || 0), 0);
+
+      const progressPct = Math.min(100, Math.round((dayNumber / Math.max(1, avgLifespan)) * 100));
+      const bookingPct = Math.min(100, Math.round((daysSinceDelivery / 25) * 100));
+
+      return {
+        today,
+        elapsedConnected,
+        dayNumber,
+        daysSinceDelivery,
+        bookEligibleDate,
+        daysUntilBook,
+        canBookNow,
+        avgLifespan,
+        totalCylinders: validHist.length,
+        totalGasSpent: gasExpenseSum + historyOnlyGas,
+        progressPct,
+        bookingPct
+      };
+    }
+
+    function getPrepNoteForDish(dish) {
+      if (!dish) return null;
+      const key = dish.trim().toLowerCase();
+      if (state.kitchen.customPrepMap && state.kitchen.customPrepMap[key]) {
+        return state.kitchen.customPrepMap[key];
+      }
+      if (DEFAULT_PREP_MAP[key]) return DEFAULT_PREP_MAP[key];
+      // Partial keyword match
+      for (const [k, v] of Object.entries(DEFAULT_PREP_MAP)) {
+        if (key.includes(k) || k.includes(key)) return v;
+      }
+      return 'Check ingredients & keep items ready tonight';
+    }
+
+    function getMealByDateAndType(dateStr, type = 'breakfast') {
+      return state.kitchen.meals.find(m => m.date === dateStr && m.type === type) || null;
+    }
+
+    function upsertMeal(dateStr, type, dish, diet = 'veg', note = '') {
+      const cleanDish = dish.trim();
+      if (!cleanDish) return;
+      const existing = state.kitchen.meals.find(m => m.date === dateStr && m.type === type);
+      if (existing) {
+        existing.dish = cleanDish;
+        existing.diet = diet;
+        existing.note = note.trim();
+      } else {
+        state.kitchen.meals.push({
+          id: uid(),
+          date: dateStr,
+          type,
+          dish: cleanDish,
+          diet,
+          note: note.trim()
+        });
+      }
+      state.kitchen.meals.sort((a, b) => b.date.localeCompare(a.date));
+      saveState();
+    }
+
+    function suggestTomorrowBreakfast() {
+      const today = getLocalDateStr();
+      const tomorrow = addDays(today, 1);
+      const chips = state.kitchen.breakfastChips || BREAKFAST_CHIPS;
+      const cutoff = addDays(today, -3);
+
+      const recent = new Set(
+        state.kitchen.meals
+          .filter(m => m.type === 'breakfast' && m.date >= cutoff && m.date <= tomorrow)
+          .map(m => m.dish.toLowerCase())
+      );
+
+      let candidates = chips.filter(c => !recent.has(c.toLowerCase()));
+      if (candidates.length > 1 && lastSuggestedDish) {
+        candidates = candidates.filter(c => c.toLowerCase() !== lastSuggestedDish.toLowerCase());
+      }
+      if (candidates.length === 0) {
+        const todayBf = getMealByDateAndType(today, 'breakfast');
+        candidates = chips.filter(c => !todayBf || c.toLowerCase() !== todayBf.dish.toLowerCase());
+        if (candidates.length === 0) candidates = [...chips];
+      }
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      lastSuggestedDish = chosen;
+      return chosen;
+    }
+
+    function getUpcomingObligations() {
+      const today = getLocalDateStr();
+      const items = [];
+
+      // Sony BRAVIA 2 TV EMI
+      if (state.emi.paidEmis.length < state.emi.totalEmis && state.emi.nextDueDate) {
+        const nextNum = state.emi.paidEmis.length + 1;
+        items.push({
+          id: 'emi_next',
+          kind: 'emi',
+          title: `${state.emi.product} — EMI #${nextNum}`,
+          subtitle: `Monthly EMI • Due ${formatDisplayDate(state.emi.nextDueDate, false)}`,
+          amount: Number(state.emi.monthlyEmi),
+          dueDate: state.emi.nextDueDate,
+          daysLeft: diffDays(today, state.emi.nextDueDate),
+          actionLabel: 'Mark Paid'
+        });
+      }
+
+      // Recurring Bills (Airtel Black, Airtel Prepaid, etc.)
+      for (const b of state.bills) {
+        items.push({
+          id: b.id,
+          kind: 'bill',
+          title: b.name,
+          subtitle: b.subtitle,
+          amount: Number(b.amount),
+          dueDate: b.dueDate,
+          daysLeft: diffDays(today, b.dueDate),
+          actionLabel: b.actionLabel || 'Mark Paid'
+        });
+      }
+
+      items.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      return items;
+    }
+
+    function getMonthlySummary(ymStr) {
+      // Paid expenses logged in this month
+      const monthExpenses = state.expenses
+        .filter(e => e.date && e.date.startsWith(ymStr))
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      const paidByCategory = { emi: 0, bills: 0, gas: 0, groceries: 0 };
+      let paidTotal = 0;
+
+      for (const exp of monthExpenses) {
+        const amt = Number(exp.amount) || 0;
+        const cat = paidByCategory.hasOwnProperty(exp.category) ? exp.category : 'groceries';
+        paidByCategory[cat] += amt;
+        paidTotal += amt;
+      }
+
+      // Remaining upcoming obligations due in this selected month
+      const dueByCategory = { emi: 0, bills: 0, gas: 0, groceries: 0 };
+      let remainingDue = 0;
+
+      // Check TV EMI due in this month
+      if (
+        state.emi.paidEmis.length < state.emi.totalEmis &&
+        state.emi.nextDueDate &&
+        state.emi.nextDueDate.startsWith(ymStr)
+      ) {
+        const amt = Number(state.emi.monthlyEmi) || 0;
+        dueByCategory.emi += amt;
+        remainingDue += amt;
+      }
+
+      // Check recurring bills due in this month
+      for (const b of state.bills) {
+        if (b.dueDate && b.dueDate.startsWith(ymStr)) {
+          const amt = Number(b.amount) || 0;
+          const cat = dueByCategory.hasOwnProperty(b.category) ? b.category : 'bills';
+          dueByCategory[cat] += amt;
+          remainingDue += amt;
+        }
+      }
+
+      const totalPlanned = paidTotal + remainingDue;
+      const categoryTotals = {
+        emi: paidByCategory.emi + dueByCategory.emi,
+        bills: paidByCategory.bills + dueByCategory.bills,
+        gas: paidByCategory.gas + dueByCategory.gas,
+        groceries: paidByCategory.groceries + dueByCategory.groceries
+      };
+
+      return {
+        ymStr,
+        monthExpenses,
+        paidTotal,
+        remainingDue,
+        totalPlanned,
+        categoryTotals
+      };
+    }
+
+    function logExpense({ title, amount, category, date }) {
+      const amt = Number(amount);
+      if (!amt || amt <= 0) return null;
+      const entry = {
+        id: uid(),
+        title: title.trim(),
+        amount: amt,
+        category: category || 'groceries',
+        date: date || getLocalDateStr()
+      };
+      state.expenses.unshift(entry);
+      saveState();
+      return entry.id;
+    }
+
+    // ==========================================================================
+    // TOAST & MODAL SYSTEM (No alert/confirm)
+    // ==========================================================================
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'border-emerald-500/40 bg-emerald-950/90 text-emerald-100',
+        amber: 'border-amber-500/40 bg-amber-950/90 text-amber-100',
+        cyan: 'border-cyan-500/40 bg-cyan-950/90 text-cyan-100',
+        error: 'border-rose-500/40 bg-rose-950/90 text-rose-100'
+      };
+      const dot = {
+        success: 'bg-emerald-400',
+        amber: 'bg-amber-400',
+        cyan: 'bg-cyan-400',
+        error: 'bg-rose-400'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border backdrop-blur-md shadow-2xl text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.success}`;
+      el.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0 ${dot[type] || dot.success}"></span><span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        el.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function openModal(html) {
+      const overlay = document.getElementById('modal-overlay');
+      const box = document.getElementById('modal-box');
+      box.innerHTML = html;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById('modal-overlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    function openConfirmModal({ title, message, confirmText = 'Confirm', onConfirm }) {
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="text-base sm:text-lg font-bold text-white">${escapeHtml(title)}</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <p class="text-sm text-slate-300 leading-relaxed">${escapeHtml(message)}</p>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/10">Cancel</button>
+            <button type="button" id="confirm-yes-btn" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-500 hover:bg-rose-400 text-white">${escapeHtml(confirmText)}</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+        closeModal();
+        onConfirm();
+      });
+    }
+
+    // ==========================================================================
+    // CORE PAYMENT ACTIONS (Shared across Home & Bills tabs)
+    // ==========================================================================
+
+    function markNextEmiPaid() {
+      const emi = state.emi;
+      if (emi.paidEmis.length >= emi.totalEmis) {
+        showToast('All EMIs are already paid!', 'success');
+        return;
+      }
+      const nextNum = emi.paidEmis.length + 1;
+      const today = getLocalDateStr();
+      const dueDate = emi.nextDueDate;
+      const amount = Number(emi.monthlyEmi);
+
+      const expenseId = logExpense({
+        title: `${emi.product} — EMI #${nextNum}`,
+        amount,
+        category: 'emi',
+        date: dueDate // Log to the EMI's due month so monthly summary stays accurate
+      });
+
+      emi.paidEmis.push({
+        num: nextNum,
+        datePaid: today,
+        dueDate,
+        amount,
+        expenseId
+      });
+
+      emi.nextDueDate = addMonths(dueDate, 1);
+      saveState();
+      render();
+      showToast(`EMI #${nextNum} (${formatINR(amount)}) marked paid!`, 'success');
+    }
+
+    function undoLastEmi() {
+      const emi = state.emi;
+      if (emi.paidEmis.length === 0) return;
+      const last = emi.paidEmis.pop();
+      emi.nextDueDate = last.dueDate;
+      if (last.expenseId) {
+        state.expenses = state.expenses.filter(e => e.id !== last.expenseId);
+      }
+      saveState();
+      render();
+      showToast(`Undid EMI #${last.num}.`, 'amber');
+    }
+
+    function markBillPaid(billId) {
+      const bill = state.bills.find(b => b.id === billId);
+      if (!bill) return;
+
+      const amount = Number(bill.amount);
+      logExpense({
+        title: bill.name,
+        amount,
+        category: bill.category || 'bills',
+        date: getLocalDateStr()
+      });
+
+      if (bill.cycleType === 'monthly') {
+        bill.dueDate = addMonths(bill.dueDate, 1);
+      } else {
+        bill.dueDate = addDays(bill.dueDate, Number(bill.cycleDays) || 28);
+      }
+
+      saveState();
+      render();
+      showToast(`${bill.name} (${formatINR(amount)}) paid! Next due ${formatDisplayDate(bill.dueDate, false)}.`, 'cyan');
+    }
+
+    // ==========================================================================
+    // NAVIGATION & HEADER SYNC
+    // ==========================================================================
+
+    function updateNavUI() {
+      const now = new Date();
+      document.getElementById('header-date-pill').textContent = now.toLocaleDateString('en-IN', {
+        weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+      });
+
+      document.querySelectorAll('.nav-tab-desktop').forEach(btn => {
+        const isAct = btn.dataset.tab === activeTab;
+        btn.className = isAct
+          ? 'nav-tab-desktop px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 bg-white/12 text-white border border-white/15 shadow-inner'
+          : 'nav-tab-desktop px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 text-slate-400 hover:text-slate-200 hover:bg-white/5';
+      });
+
+      document.querySelectorAll('.nav-tab-mobile').forEach(btn => {
+        const isAct = btn.dataset.tab === activeTab;
+        btn.className = isAct
+          ? 'nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-xl transition-all text-cyan-400 bg-cyan-500/10'
+          : 'nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-xl transition-all text-slate-400 hover:text-slate-200';
+      });
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function render() {
+      updateNavUI();
+      const root = document.getElementById('app-content');
+      if (activeTab === 'home') root.innerHTML = renderHomeTab();
+      else if (activeTab === 'gas') root.innerHTML = renderGasTab();
+      else if (activeTab === 'kitchen') root.innerHTML = renderKitchenTab();
+      else if (activeTab === 'bills') root.innerHTML = renderBillsTab();
+    }
+
+    // ==========================================================================
+    // TAB 1: HOME (OVERVIEW DASHBOARD)
+    // ==========================================================================
+
+    function renderHomeTab() {
+      const today = getLocalDateStr();
+      const tomorrow = addDays(today, 1);
+      const currentMonth = today.slice(0, 7);
+      const summary = getMonthlySummary(currentMonth);
+      const gas = getGasMetrics();
+      const upcoming = getUpcomingObligations();
+
+      const todayBf = getMealByDateAndType(today, 'breakfast');
+      const tomorrowBf = getMealByDateAndType(tomorrow, 'breakfast');
+      const prepNote = tomorrowBf ? getPrepNoteForDish(tomorrowBf.dish) : null;
+      const isPrepDone = !!(state.kitchen.prepDoneDates && state.kitchen.prepDoneDates[tomorrow]);
+
+      // Segmented bar percentages
+      const denom = Math.max(1, summary.totalPlanned);
+      const segs = EXPENSE_CATEGORIES.map(c => ({
+        ...c,
+        val: summary.categoryTotals[c.id] || 0,
+        pct: Math.round(((summary.categoryTotals[c.id] || 0) / denom) * 100)
+      }));
+
+      return `
+        <div class="animate-view space-y-4 sm:space-y-5">
+
+          <!-- 1. Quick Monthly Expenses Summary Card -->
+          <section
+            onclick="switchTab('bills')"
+            class="glass-card rounded-3xl p-4 sm:p-5 cursor-pointer hover:border-cyan-500/30 transition group relative overflow-hidden"
+          >
+            <div class="absolute -top-12 -right-12 w-36 h-36 bg-violet-500/15 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-violet-300">Monthly Expenses &bull; ${formatMonthLabel(currentMonth)}</p>
+                <div class="flex items-baseline gap-2 mt-0.5">
+                  <span class="text-2xl sm:text-3xl font-extrabold text-white">${formatINR(summary.totalPlanned)}</span>
+                  <span class="text-xs text-slate-400">total planned</span>
+                </div>
+              </div>
+              <span class="text-xs font-semibold text-cyan-400 group-hover:translate-x-0.5 transition">Bills &amp; ₹ &rarr;</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 mb-3.5">
+              <div class="glass-sub rounded-xl px-3 py-2">
+                <p class="text-[11px] text-slate-400">Paid So Far</p>
+                <p class="text-sm sm:text-base font-bold text-emerald-400">${formatINR(summary.paidTotal)}</p>
+              </div>
+              <div class="glass-sub rounded-xl px-3 py-2">
+                <p class="text-[11px] text-slate-400">Remaining Due</p>
+                <p class="text-sm sm:text-base font-bold text-amber-300">${formatINR(summary.remainingDue)}</p>
+              </div>
+            </div>
+
+            <!-- Slim Segmented Progress Bar -->
+            <div class="w-full h-2.5 rounded-full bg-white/10 overflow-hidden flex">
+              ${segs.map(s => s.val > 0 ? `<div style="width:${s.pct}%;background:${s.color}" title="${s.label}: ${formatINR(s.val)}"></div>` : '').join('')}
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-slate-400">
+              ${segs.map(s => `
+                <span class="inline-flex items-center gap-1">
+                  <span class="w-2 h-2 rounded-full" style="background:${s.color}"></span>
+                  ${s.label}
+                </span>
+              `).join('')}
+            </div>
+          </section>
+
+          <!-- 2. Tonight's Prep Reminder Banner -->
+          <section class="glass-card rounded-3xl p-4 sm:p-5 border-emerald-500/25 relative overflow-hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Tonight's Prep Reminder</p>
+                  ${tomorrowBf ? `
+                    <p class="text-sm sm:text-base font-bold text-white mt-0.5">
+                      Tomorrow: <span class="text-emerald-300">${escapeHtml(tomorrowBf.dish)}</span>
+                    </p>
+                    <p class="text-xs text-slate-300 mt-0.5">&rarr; ${escapeHtml(prepNote)}</p>
+                  ` : `
+                    <p class="text-sm font-semibold text-slate-200 mt-0.5">Tomorrow's breakfast isn't planned yet</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Pick a dish so we can remind you if soaking/prep is needed tonight.</p>
+                  `}
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                ${tomorrowBf ? `
+                  <button
+                    type="button"
+                    onclick="togglePrepDone('${tomorrow}')"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${isPrepDone ? 'bg-emerald-500 text-slate-950' : 'glass-sub text-emerald-300 hover:bg-emerald-500/15'}"
+                  >
+                    ${isPrepDone ? '✓ Prep Done' : 'Mark Prep Done'}
+                  </button>
+                ` : `
+                  <button
+                    type="button"
+                    onclick="openSuggestBreakfastModal()"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950"
+                  >
+                    ✨ Pick Tomorrow
+                  </button>
+                `}
+              </div>
+            </div>
+          </section>
+
+          <!-- Two-Column Grid: Gas Mini-Card & Breakfast Mini-Card -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+            <!-- 3. Active Gas Cylinder Mini-Card -->
+            <section class="glass-card rounded-3xl p-4 sm:p-5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Active Gas Cylinder</span>
+                  <button type="button" onclick="switchTab('gas')" class="text-xs text-amber-300 hover:underline">Manage &rarr;</button>
+                </div>
+
+                <div class="flex items-baseline justify-between gap-2">
+                  <div>
+                    <span class="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 to-orange-500">Day ${gas.dayNumber}</span>
+                    <p class="text-xs text-slate-400 mt-0.5">Connected ${formatDisplayDate(state.gas.connectedDate, false)}</p>
+                  </div>
+                  <div class="text-right">
+                    <span class="text-xs font-semibold text-slate-300">Avg ~${gas.avgLifespan}d</span>
+                    <p class="text-[11px] text-slate-500">${gas.progressPct}% used</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 25-Day Booking Countdown Badge -->
+              <div class="mt-4 pt-3 border-t border-white/10">
+                ${gas.canBookNow ? `
+                  <div class="px-3 py-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-xs font-bold flex items-center justify-between urgent-pulse">
+                    <span>TIME TO BOOK REFILL</span>
+                    <span>${gas.daysSinceDelivery}d since delivery</span>
+                  </div>
+                ` : `
+                  <div class="px-3 py-2 rounded-xl glass-sub text-xs flex items-center justify-between">
+                    <span class="text-slate-300">25-day booking rule</span>
+                    <span class="font-bold text-amber-300">Book in ${gas.daysUntilBook}d (${formatDisplayDate(gas.bookEligibleDate, false)})</span>
+                  </div>
+                `}
+              </div>
+            </section>
+
+            <!-- 4. Today's Breakfast & Tomorrow's Plan Mini-Card -->
+            <section class="glass-card rounded-3xl p-4 sm:p-5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Breakfast Menu</span>
+                  <button type="button" onclick="switchTab('kitchen')" class="text-xs text-emerald-300 hover:underline">Kitchen &rarr;</button>
+                </div>
+
+                <div class="space-y-2">
+                  <div class="glass-sub rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-[10px] font-bold uppercase text-emerald-400">Today</p>
+                      <p class="text-sm font-bold text-white truncate">${todayBf ? escapeHtml(todayBf.dish) : 'Not logged'}</p>
+                    </div>
+                    <button type="button" onclick="openLogMealModal('${today}','breakfast')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-semibold text-slate-200">
+                      ${todayBf ? 'Edit' : 'Log'}
+                    </button>
+                  </div>
+
+                  <div class="glass-sub rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-[10px] font-bold uppercase text-cyan-400">Tomorrow</p>
+                      <p class="text-sm font-bold text-white truncate">${tomorrowBf ? escapeHtml(tomorrowBf.dish) : 'Not planned'}</p>
+                    </div>
+                    <button type="button" onclick="openSuggestBreakfastModal()" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-[11px] font-bold text-emerald-200">
+                      ✨ Suggest
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- 5. Upcoming Due Alerts Card -->
+          <section class="glass-card rounded-3xl p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-3.5">
+              <div>
+                <h2 class="text-base font-bold text-white">Upcoming Due Alerts</h2>
+                <p class="text-xs text-slate-400">Sorted by next due date &bull; 1-tap pay</p>
+              </div>
+              <button type="button" onclick="switchTab('bills')" class="text-xs font-semibold text-cyan-400 hover:underline">View All</button>
+            </div>
+
+            <div class="space-y-2.5">
+              ${upcoming.map(item => {
+                const badge = item.daysLeft < 0
+                  ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-[11px] font-bold">Overdue ${Math.abs(item.daysLeft)}d</span>`
+                  : item.daysLeft === 0
+                    ? `<span class="px-2 py-0.5 rounded-md bg-amber-500/25 text-amber-200 text-[11px] font-bold">Due Today</span>`
+                    : item.daysLeft <= 4
+                      ? `<span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[11px] font-bold">In ${item.daysLeft}d</span>`
+                      : `<span class="px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 text-[11px] font-semibold">In ${item.daysLeft}d</span>`;
+
+                const onClickFn = item.kind === 'emi' ? 'markNextEmiPaid()' : `markBillPaid('${item.id}')`;
+
+                return `
+                  <div class="glass-sub rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm font-bold text-white truncate">${escapeHtml(item.title)}</span>
+                        ${badge}
+                      </div>
+                      <p class="text-xs text-slate-400 mt-0.5">Due ${formatDisplayDate(item.dueDate)} &bull; <strong class="text-slate-200">${formatINR(item.amount)}</strong></p>
+                    </div>
+                    <button
+                      type="button"
+                      onclick="${onClickFn}"
+                      class="shrink-0 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-emerald-500 hover:text-slate-950 text-xs font-bold text-white transition active:scale-95"
+                    >
+                      ${escapeHtml(item.actionLabel)}
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+
+        </div>
+      `;
+    }
+
+    // ==========================================================================
+    // TAB 2: GAS (GAS CYLINDER & 25-DAY BOOKING TRACKER)
+    // ==========================================================================
+
+    function renderGasTab() {
+      const gas = getGasMetrics();
+      const radius = 48;
+      const circ = 2 * Math.PI * radius;
+      const offset = circ - (gas.progressPct / 100) * circ;
+      const ringColor = gas.progressPct >= 90 ? '#f43f5e' : '#f59e0b';
+
+      return `
+        <div class="animate-view space-y-5">
+
+          <!-- Active Cylinder Hero Card -->
+          <section class="glass-card rounded-3xl p-5 sm:p-6 relative overflow-hidden">
+            <div class="absolute -top-20 -right-20 w-52 h-52 bg-amber-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+              <!-- Circular Progress Ring -->
+              <div class="relative w-28 h-28 shrink-0">
+                <svg class="w-28 h-28" viewBox="0 0 112 112">
+                  <circle cx="56" cy="56" r="${radius}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="9" />
+                  <circle
+                    cx="56" cy="56" r="${radius}"
+                    fill="none"
+                    stroke="${ringColor}"
+                    stroke-width="9"
+                    stroke-linecap="round"
+                    stroke-dasharray="${circ}"
+                    stroke-dashoffset="${offset}"
+                    class="ring-progress"
+                  />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span class="text-2xl font-extrabold text-white leading-none">Day ${gas.dayNumber}</span>
+                  <span class="text-[10px] text-slate-400 mt-1">of ~${gas.avgLifespan}d</span>
+                </div>
+              </div>
+
+              <!-- Active Info -->
+              <div class="flex-1 text-center sm:text-left min-w-0">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-bold">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                  Active Cylinder
+                </span>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-2">
+                  Connected ${formatDisplayDate(state.gas.connectedDate)}
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                  Last Delivery: <strong class="text-slate-200">${formatDisplayDate(state.gas.lastDeliveryDate)}</strong>
+                  ${state.gas.note ? ` &bull; ${escapeHtml(state.gas.note)}` : ''}
+                </p>
+              </div>
+            </div>
+
+            <!-- 25-Day Refill Booking Rule Bar -->
+            <div class="mt-6 p-4 rounded-2xl ${gas.canBookNow ? 'bg-rose-500/15 border border-rose-500/50 urgent-pulse' : 'glass-sub'}">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-bold uppercase tracking-wider ${gas.canBookNow ? 'text-rose-300' : 'text-amber-300'}">
+                  ${gas.canBookNow ? 'BOOK CYLINDER NOW (25+ days since delivery)' : '25-Day Refill Booking Rule'}
+                </span>
+                <span class="text-xs font-semibold text-slate-300">
+                  ${gas.daysSinceDelivery} / 25 days
+                </span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-white/10 overflow-hidden mb-2">
+                <div class="h-full rounded-full transition-all duration-700 ${gas.canBookNow ? 'bg-rose-500' : 'bg-gradient-to-r from-amber-400 to-orange-500'}" style="width:${gas.bookingPct}%"></div>
+              </div>
+              <p class="text-xs text-slate-300">
+                ${gas.canBookNow
+                  ? `Eligible since <strong>${formatDisplayDate(gas.bookEligibleDate)}</strong>. Book your backup cylinder today!`
+                  : `You can book your next refill on <strong class="text-white">${formatDisplayDate(gas.bookEligibleDate)}</strong> (${gas.daysUntilBook} days remaining).`}
+              </p>
+            </div>
+
+            <!-- Two Clear Action Buttons -->
+            <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onclick="openSwapGasModal()"
+                class="py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-[0.98] text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/20 transition"
+              >
+                Cylinder Empty &rarr; Fix New One
+              </button>
+              <button
+                type="button"
+                onclick="openDeliveryDatesModal()"
+                class="py-3.5 px-4 rounded-xl glass-sub hover:bg-white/10 text-slate-100 font-semibold text-sm transition"
+              >
+                Log New Delivery / Update Dates
+              </button>
+            </div>
+          </section>
+
+          <!-- Stats Strip -->
+          <section class="grid grid-cols-3 gap-3">
+            <div class="glass-card rounded-2xl p-3.5 sm:p-4 text-center">
+              <p class="text-[11px] text-slate-400">Avg Lifespan</p>
+              <p class="text-xl sm:text-2xl font-extrabold text-amber-300 mt-1">${gas.avgLifespan}d</p>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5 sm:p-4 text-center">
+              <p class="text-[11px] text-slate-400">Logged</p>
+              <p class="text-xl sm:text-2xl font-extrabold text-white mt-1">${gas.totalCylinders}</p>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5 sm:p-4 text-center">
+              <p class="text-[11px] text-slate-400">Total Spent</p>
+              <p class="text-lg sm:text-2xl font-extrabold text-emerald-300 mt-1">${formatINR(gas.totalGasSpent)}</p>
+            </div>
+          </section>
+
+          <!-- Cylinder History -->
+          <section class="glass-card rounded-3xl p-4 sm:p-5">
+            <h3 class="text-base font-bold text-white mb-3">Cylinder History</h3>
+            ${state.gas.history.length === 0 ? `
+              <div class="glass-sub rounded-2xl p-6 text-center text-xs sm:text-sm text-slate-400">
+                No finished cylinders yet. Tap "Cylinder Empty &rarr; Fix New One" when your current cylinder runs out.
+              </div>
+            ` : `
+              <div class="space-y-2.5">
+                ${state.gas.history.map(h => `
+                  <div class="glass-sub rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold">${h.daysLasted} days</span>
+                        <span class="text-xs sm:text-sm font-semibold text-white">${formatDisplayDate(h.startDate, false)} &rarr; ${formatDisplayDate(h.endDate)}</span>
+                      </div>
+                      ${h.price ? `<p class="text-xs text-emerald-300 mt-1">Paid ${formatINR(h.price)}</p>` : ''}
+                    </div>
+                    <button type="button" onclick="deleteGasHistory('${h.id}')" class="p-2 rounded-lg hover:bg-rose-500/15 text-slate-400 hover:text-rose-300 transition" title="Delete">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </section>
+
+        </div>
+      `;
+    }
+
+    // ==========================================================================
+    // TAB 3: KITCHEN (BREAKFAST + LUNCH/DINNER + PREP + GROCERY)
+    // ==========================================================================
+
+    function renderKitchenTab() {
+      const today = getLocalDateStr();
+      const tomorrow = addDays(today, 1);
+
+      const todayMeal = getMealByDateAndType(today, activeMealType);
+      const tomorrowMeal = getMealByDateAndType(tomorrow, activeMealType);
+      const tomorrowBf = getMealByDateAndType(tomorrow, 'breakfast');
+      const prepNote = tomorrowBf ? getPrepNoteForDish(tomorrowBf.dish) : null;
+      const isPrepDone = !!(state.kitchen.prepDoneDates && state.kitchen.prepDoneDates[tomorrow]);
+
+      const chips = activeMealType === 'breakfast'
+        ? state.kitchen.breakfastChips
+        : state.kitchen.lunchDinnerChips;
+
+      // Days since last eaten map for current meal type
+      const lastEatenMap = new Map();
+      state.kitchen.meals
+        .filter(m => m.type === activeMealType)
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .forEach(m => {
+          const k = m.dish.toLowerCase();
+          if (!lastEatenMap.has(k)) lastEatenMap.set(k, m.date);
+        });
+
+      const mealTypeLabel = activeMealType.charAt(0).toUpperCase() + activeMealType.slice(1);
+
+      return `
+        <div class="animate-view space-y-5">
+
+          <!-- Meal Type Toggle Pill -->
+          <div class="glass-card rounded-2xl p-1.5 grid grid-cols-3 gap-1">
+            ${['breakfast', 'lunch', 'dinner'].map(t => `
+              <button
+                type="button"
+                onclick="activeMealType='${t}'; render();"
+                class="py-2 rounded-xl text-xs sm:text-sm font-bold capitalize transition ${activeMealType === t ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'text-slate-400 hover:text-slate-200'}"
+              >
+                ${t}
+              </button>
+            `).join('')}
+          </div>
+
+          <!-- Today & Tomorrow Meal Planner Card -->
+          <section class="glass-card rounded-3xl p-4 sm:p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Today -->
+              <div class="glass-sub rounded-2xl p-3.5 border-emerald-500/20">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[11px] font-bold uppercase text-emerald-400">Today's ${mealTypeLabel}</span>
+                  <span class="text-[11px] text-slate-500">${formatDisplayDate(today, false)}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <p class="text-lg font-extrabold text-white truncate">${todayMeal ? escapeHtml(todayMeal.dish) : '<span class="text-slate-500 font-normal text-sm">Not logged</span>'}</p>
+                  ${todayMeal?.diet ? `<span class="text-[10px] px-1.5 py-0.5 rounded font-bold ${todayMeal.diet === 'nonveg' ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">${todayMeal.diet === 'nonveg' ? 'Non-Veg' : 'Veg'}</span>` : ''}
+                </div>
+                <button type="button" onclick="openLogMealModal('${today}','${activeMealType}')" class="mt-3 w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-200 transition">
+                  ${todayMeal ? 'Edit Today' : `+ Log Today's ${mealTypeLabel}`}
+                </button>
+              </div>
+
+              <!-- Tomorrow -->
+              <div class="glass-sub rounded-2xl p-3.5 border-cyan-500/20">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[11px] font-bold uppercase text-cyan-400">Tomorrow's ${mealTypeLabel}</span>
+                  <span class="text-[11px] text-slate-500">${formatDisplayDate(tomorrow, false)}</span>
+                </div>
+                <p class="text-lg font-extrabold text-white truncate">${tomorrowMeal ? escapeHtml(tomorrowMeal.dish) : '<span class="text-slate-500 font-normal text-sm">Not planned</span>'}</p>
+                <div class="mt-3 flex gap-2">
+                  ${activeMealType === 'breakfast' ? `
+                    <button type="button" onclick="openSuggestBreakfastModal()" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 text-xs font-bold">
+                      ✨ Suggest
+                    </button>
+                  ` : ''}
+                  <button type="button" onclick="openLogMealModal('${tomorrow}','${activeMealType}')" class="${activeMealType === 'breakfast' ? 'px-3.5' : 'flex-1'} py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-200 transition">
+                    ${tomorrowMeal ? 'Edit' : 'Plan'}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick-Pick Chips -->
+            <div>
+              <p class="text-xs font-semibold text-slate-400 mb-2">Quick-Pick ${mealTypeLabel} (tap to log)</p>
+              <div class="flex flex-wrap gap-1.5">
+                ${chips.map(dish => {
+                  const lastDate = lastEatenMap.get(dish.toLowerCase());
+                  const daysAgo = lastDate ? diffDays(lastDate, today) : null;
+                  const agoBadge = daysAgo === 0 ? 'Today' : daysAgo === 1 ? '1d' : daysAgo > 1 ? `${daysAgo}d` : '';
+                  return `
+                    <button
+                      type="button"
+                      onclick="openQuickPickMealModal('${escapeHtml(dish).replace(/'/g, "\\'")}','${activeMealType}')"
+                      class="px-3 py-1.5 rounded-xl glass-sub hover:bg-emerald-500/20 hover:border-emerald-500/40 text-xs font-medium text-slate-200 transition active:scale-95 inline-flex items-center gap-1.5"
+                    >
+                      <span>${escapeHtml(dish)}</span>
+                      ${agoBadge ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-emerald-300">${agoBadge}</span>` : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </section>
+
+          <!-- Night-Before Prep Reminder Card -->
+          <section class="glass-card rounded-3xl p-4 sm:p-5 border-emerald-500/20">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="text-sm sm:text-base font-bold text-white">Night-Before Prep Reminder</h3>
+                ${tomorrowBf ? `
+                  <p class="text-xs text-emerald-300 font-semibold mt-1">Tomorrow's Breakfast: ${escapeHtml(tomorrowBf.dish)}</p>
+                  <p class="text-xs sm:text-sm text-slate-300 mt-1">${escapeHtml(prepNote)}</p>
+                ` : `
+                  <p class="text-xs text-slate-400 mt-1">Plan tomorrow's breakfast above to see soaking &amp; prep reminders here.</p>
+                `}
+              </div>
+              ${tomorrowBf ? `
+                <button type="button" onclick="openEditPrepNoteModal('${escapeHtml(tomorrowBf.dish).replace(/'/g, "\\'")}')" class="text-xs text-cyan-400 hover:underline shrink-0">Edit Prep</button>
+              ` : ''}
+            </div>
+
+            ${tomorrowBf ? `
+              <label class="mt-3.5 inline-flex items-center gap-2.5 cursor-pointer select-none px-3.5 py-2 rounded-xl glass-sub">
+                <input type="checkbox" ${isPrepDone ? 'checked' : ''} onchange="togglePrepDone('${tomorrow}')" class="w-4 h-4 rounded accent-emerald-500" />
+                <span class="text-xs font-semibold ${isPrepDone ? 'text-emerald-300 line-through' : 'text-slate-200'}">Prep Done Tonight</span>
+              </label>
+            ` : ''}
+          </section>
+
+          <!-- Quick Grocery / Restock List -->
+          <section class="glass-card rounded-3xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-white">Quick Grocery / Restock List</h3>
+                <p class="text-xs text-slate-400">Check off items; priced items auto-log to Monthly Expenses</p>
+              </div>
+              <button type="button" onclick="openLogGroceryBillModal()" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold shrink-0">
+                + Log Bill ₹
+              </button>
+            </div>
+
+            <!-- Fast Input Bar -->
+            <form id="grocery-add-form" onsubmit="handleAddGrocery(event)" class="flex gap-2">
+              <input type="text" id="grocery-name-input" placeholder="Item (e.g. Milk, Onions)" required class="flex-1 min-w-0 px-3 py-2.5 rounded-xl glass-input text-xs sm:text-sm" />
+              <input type="number" id="grocery-price-input" placeholder="₹ Opt" min="0" step="any" class="w-20 sm:w-24 px-2.5 py-2.5 rounded-xl glass-input text-xs sm:text-sm" />
+              <button type="submit" class="px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm shrink-0">Add</button>
+            </form>
+
+            <!-- Checklist -->
+            <div class="space-y-2">
+              ${state.kitchen.groceries.length === 0 ? `
+                <p class="text-xs text-slate-500 text-center py-3">Restock list is empty.</p>
+              ` : state.kitchen.groceries.map(item => `
+                <div class="glass-sub rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                  <label class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                    <input type="checkbox" ${item.bought ? 'checked' : ''} onchange="toggleGroceryItem('${item.id}')" class="w-4 h-4 rounded accent-emerald-500 shrink-0" />
+                    <span class="text-sm truncate ${item.bought ? 'line-through text-slate-500' : 'text-slate-100 font-medium'}">${escapeHtml(item.name)}</span>
+                  </label>
+                  <div class="flex items-center gap-2 shrink-0">
+                    ${item.price ? `<span class="text-xs font-semibold ${item.bought ? 'text-emerald-400' : 'text-slate-300'}">${formatINR(item.price)}</span>` : ''}
+                    <button type="button" onclick="deleteGroceryItem('${item.id}')" class="text-slate-500 hover:text-rose-400 px-1 text-base leading-none">&times;</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            ${state.kitchen.groceries.some(g => g.bought) ? `
+              <div class="flex justify-end">
+                <button type="button" onclick="clearCheckedGroceries()" class="text-xs font-semibold text-rose-300 hover:underline">Clear Checked</button>
+              </div>
+            ` : ''}
+          </section>
+
+          <!-- Recent Meal History -->
+          <section class="glass-card rounded-3xl p-4 sm:p-5">
+            <h3 class="text-base font-bold text-white mb-3">Recent ${mealTypeLabel} History</h3>
+            <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+              ${state.kitchen.meals.filter(m => m.type === activeMealType).length === 0 ? `
+                <p class="text-xs text-slate-500 text-center py-4">No ${activeMealType} entries yet.</p>
+              ` : state.kitchen.meals.filter(m => m.type === activeMealType).map(m => `
+                <div class="glass-sub rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm font-bold text-white truncate">${escapeHtml(m.dish)}</span>
+                      ${m.diet ? `<span class="text-[10px] px-1.5 py-0.5 rounded font-bold ${m.diet === 'nonveg' ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}">${m.diet === 'nonveg' ? 'Non-Veg' : 'Veg'}</span>` : ''}
+                    </div>
+                    <p class="text-[11px] text-slate-400">${formatDisplayDate(m.date)}${m.note ? ` &bull; ${escapeHtml(m.note)}` : ''}</p>
+                  </div>
+                  <button type="button" onclick="deleteMealEntry('${m.id}')" class="p-1.5 rounded-lg hover:bg-rose-500/15 text-slate-400 hover:text-rose-300">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+
+        </div>
+      `;
+    }
+
+    // ==========================================================================
+    // TAB 4: BILLS & ₹ (MONTHLY EXPENSES, SONY BRAVIA 2 EMI, WI-FI/MOBILE)
+    // ==========================================================================
+
+    function renderBillsTab() {
+      const today = getLocalDateStr();
+      const summary = getMonthlySummary(selectedMonth);
+      const emi = state.emi;
+      const paidCount = emi.paidEmis.length;
+      const remainingEmis = Math.max(0, emi.totalEmis - paidCount);
+      const emiPct = Math.min(100, Math.round((paidCount / Math.max(1, emi.totalEmis)) * 100));
+      const remainingBalance = remainingEmis * Number(emi.monthlyEmi);
+      const nextEmiDays = emi.nextDueDate ? diffDays(today, emi.nextDueDate) : null;
+      const netTvCost = emi.totalPrice - (emi.cashbackReceived ? emi.cashbackAmount : 0);
+
+      const maxCat = Math.max(1, ...Object.values(summary.categoryTotals));
+
+      return `
+        <div class="animate-view space-y-5">
+
+          <!-- 1. Quick Monthly Expenses Total Card -->
+          <section class="glass-card rounded-3xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="selectedMonth=shiftMonth(selectedMonth,-1); render();" class="w-8 h-8 rounded-xl glass-sub hover:bg-white/10 flex items-center justify-center text-slate-300">&lsaquo;</button>
+                <span class="text-sm sm:text-base font-bold text-white min-w-[92px] text-center">${formatMonthLabel(selectedMonth)}</span>
+                <button type="button" onclick="selectedMonth=shiftMonth(selectedMonth,1); render();" class="w-8 h-8 rounded-xl glass-sub hover:bg-white/10 flex items-center justify-center text-slate-300">&rsaquo;</button>
+              </div>
+              <button type="button" onclick="openQuickExpenseModal()" class="px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-bold">
+                + Quick Expense
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="glass-sub rounded-2xl p-3">
+                <p class="text-[10px] sm:text-xs text-slate-400">Month Total</p>
+                <p class="text-base sm:text-xl font-extrabold text-white mt-0.5">${formatINR(summary.totalPlanned)}</p>
+              </div>
+              <div class="glass-sub rounded-2xl p-3">
+                <p class="text-[10px] sm:text-xs text-slate-400">Paid So Far</p>
+                <p class="text-base sm:text-xl font-extrabold text-emerald-400 mt-0.5">${formatINR(summary.paidTotal)}</p>
+              </div>
+              <div class="glass-sub rounded-2xl p-3">
+                <p class="text-[10px] sm:text-xs text-slate-400">Still Due</p>
+                <p class="text-base sm:text-xl font-extrabold text-amber-300 mt-0.5">${formatINR(summary.remainingDue)}</p>
+              </div>
+            </div>
+
+            <!-- Category Breakdown Bars -->
+            <div class="space-y-2">
+              ${EXPENSE_CATEGORIES.map(c => {
+                const val = summary.categoryTotals[c.id] || 0;
+                const w = Math.round((val / maxCat) * 100);
+                return `
+                  <div class="space-y-1">
+                    <div class="flex justify-between text-xs">
+                      <span class="text-slate-300">${c.label}</span>
+                      <span class="font-bold text-white">${formatINR(val)}</span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                      <div class="h-full rounded-full" style="width:${w}%;background:${c.color}"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Logged Expenses List for Selected Month -->
+            <div class="pt-2 border-t border-white/10">
+              <p class="text-xs font-semibold text-slate-400 mb-2">Logged Paid Expenses (${summary.monthExpenses.length})</p>
+              ${summary.monthExpenses.length === 0 ? `
+                <p class="text-xs text-slate-500 py-2">No paid expenses logged in ${formatMonthLabel(selectedMonth)} yet.</p>
+              ` : `
+                <div class="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                  ${summary.monthExpenses.map(e => `
+                    <div class="glass-sub rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                      <div class="min-w-0">
+                        <p class="font-semibold text-slate-100 truncate">${escapeHtml(e.title)}</p>
+                        <p class="text-[11px] text-slate-400">${formatDisplayDate(e.date, false)}</p>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <span class="font-bold text-emerald-300">${formatINR(e.amount)}</span>
+                        <button type="button" onclick="deleteExpense('${e.id}')" class="text-slate-500 hover:text-rose-400 px-1 text-base leading-none">&times;</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+          </section>
+
+          <!-- 2. Sony BRAVIA 2 TV — EMI & Cashback Tracker Card -->
+          <section class="glass-card rounded-3xl p-4 sm:p-5 border-violet-500/25 relative overflow-hidden space-y-4">
+            <div class="absolute -top-16 -right-16 w-44 h-44 bg-violet-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-base sm:text-lg font-extrabold text-white">${escapeHtml(emi.product)}</h3>
+                  <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Down Payment ${formatINR(emi.downPayment)} Paid</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">
+                  Total: <strong class="text-slate-200">${formatINR(emi.totalPrice)}</strong>
+                  ${emi.cashbackReceived ? ` &rarr; Net: <strong class="text-emerald-300">${formatINR(netTvCost)}</strong>` : ''}
+                  &bull; EMI: <strong class="text-violet-300">${formatINR(emi.monthlyEmi)}/mo</strong>
+                </p>
+              </div>
+              <button type="button" onclick="openEditEmiModal()" class="text-xs font-semibold text-violet-300 hover:underline shrink-0">Edit Plan</button>
+            </div>
+
+            <!-- 3-Month Cashback Milestone Strip -->
+            <div class="p-3.5 rounded-2xl ${emi.cashbackReceived ? 'bg-emerald-500/15 border border-emerald-500/35' : 'bg-violet-500/10 border border-violet-500/25'}">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <span class="text-xs font-bold ${emi.cashbackReceived ? 'text-emerald-300' : 'text-violet-200'}">
+                  ${emi.cashbackReceived ? `✓ ${formatINR(emi.cashbackAmount)} Cashback Received!` : `1 EMI (${formatINR(emi.cashbackAmount)}) Cashback after ${emi.cashbackAfterEmis} EMIs`}
+                </span>
+                <button
+                  type="button"
+                  onclick="toggleCashbackReceived()"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${emi.cashbackReceived ? 'bg-white/10 text-slate-300' : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'}"
+                >
+                  ${emi.cashbackReceived ? 'Undo' : `Mark ${formatINR(emi.cashbackAmount)} Received`}
+                </button>
+              </div>
+
+              <!-- 3-Step Indicator -->
+              <div class="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold">
+                ${[1, 2, 3].map(step => `
+                  <div class="py-1.5 rounded-lg ${paidCount >= step ? 'bg-violet-500 text-white' : 'bg-white/5 text-slate-400'}">
+                    EMI ${step} ${paidCount >= step ? '✓' : ''}
+                  </div>
+                `).join('')}
+                <div class="py-1.5 rounded-lg ${emi.cashbackReceived ? 'bg-emerald-500 text-slate-950' : paidCount >= 3 ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50' : 'bg-white/5 text-slate-400'}">
+                  ₹3,315 Back
+                </div>
+              </div>
+            </div>
+
+            <!-- EMI Progress Bar -->
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-slate-300 font-semibold">${paidCount} / ${emi.totalEmis} EMIs Paid</span>
+                <span class="text-slate-400">Remaining: <strong class="text-white">${formatINR(remainingBalance)}</strong></span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-white/10 overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all duration-700" style="width:${emiPct}%"></div>
+              </div>
+            </div>
+
+            <!-- Action Row -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div class="text-xs text-slate-300">
+                ${remainingEmis > 0
+                  ? `Next: <strong>EMI #${paidCount + 1}</strong> on <strong class="text-amber-300">${formatDisplayDate(emi.nextDueDate)}</strong> (${nextEmiDays >= 0 ? `in ${nextEmiDays}d` : `overdue ${Math.abs(nextEmiDays)}d`})`
+                  : `<span class="text-emerald-300 font-bold">All EMIs Completed!</span>`}
+              </div>
+              <div class="flex items-center gap-2">
+                ${paidCount > 0 ? `
+                  <button type="button" onclick="undoLastEmi()" class="px-3 py-2 rounded-xl glass-sub hover:bg-white/10 text-xs font-semibold text-slate-300">Undo</button>
+                ` : ''}
+                ${remainingEmis > 0 ? `
+                  <button type="button" onclick="markNextEmiPaid()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-violet-500 to-cyan-500 hover:from-violet-400 hover:to-cyan-400 text-slate-950 font-bold text-xs shadow-lg shadow-violet-500/20">
+                    Mark EMI #${paidCount + 1} Paid (${formatINR(emi.monthlyEmi)})
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. Recurring Bills & Recharge Tracker (Wi-Fi & Mobile ONLY) -->
+          <section class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-bold text-white">Wi-Fi &amp; Mobile Bills</h3>
+                <p class="text-xs text-slate-400">Auto-advances due date &amp; logs to Monthly Expenses</p>
+              </div>
+              <button type="button" onclick="openAddEditBillModal(null)" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-cyan-300">+ Add Bill</button>
+            </div>
+
+            <div class="space-y-3">
+              ${state.bills.map(b => {
+                const daysLeft = diffDays(today, b.dueDate);
+                const statusBadge = daysLeft < 0
+                  ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-[11px] font-bold">Overdue ${Math.abs(daysLeft)}d</span>`
+                  : daysLeft === 0
+                    ? `<span class="px-2 py-0.5 rounded-md bg-amber-500/25 text-amber-200 text-[11px] font-bold">Due Today</span>`
+                    : `<span class="px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 text-[11px] font-bold">${daysLeft} days left</span>`;
+
+                return `
+                  <div class="glass-sub rounded-2xl p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <h4 class="text-sm sm:text-base font-bold text-white">${escapeHtml(b.name)}</h4>
+                          ${statusBadge}
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(b.subtitle)}</p>
+                      </div>
+                      <span class="text-base sm:text-lg font-extrabold text-white shrink-0">${formatINR(b.amount)}</span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5">
+                      <span class="text-xs text-slate-400">
+                        Due: <strong class="text-slate-200">${formatDisplayDate(b.dueDate)}</strong>
+                        (${b.cycleType === 'monthly' ? 'Monthly' : `${b.cycleDays}d cycle`})
+                      </span>
+                      <div class="flex items-center gap-2">
+                        <button type="button" onclick="openAddEditBillModal('${b.id}')" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-300">Edit</button>
+                        <button type="button" onclick="markBillPaid('${b.id}')" class="px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition active:scale-95">
+                          ${escapeHtml(b.actionLabel || 'Mark Paid')}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+
+        </div>
+      `;
+    }
+
+    // ==========================================================================
+    // MODALS & INTERACTION HANDLERS
+    // ==========================================================================
+
+    // --- GAS MODALS ---
+    function openSwapGasModal() {
+      const today = getLocalDateStr();
+      openModal(`
+        <form id="swap-gas-form" class="space-y-4">
+          <div class="flex items-start justify-between">
+            <div>
+              <h3 class="text-lg font-bold text-white">Cylinder Empty &rarr; Fix New One</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Archives current cylinder &amp; starts tracking the new one</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10">&times;</button>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Swap Date</label>
+            <input type="date" id="sg-date" value="${today}" required class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Price Paid (₹) <span class="text-slate-500 font-normal">Optional — auto-logs to Monthly Expenses</span></label>
+            <input type="number" id="sg-price" placeholder="e.g. 905" min="0" step="any" class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm" />
+          </div>
+
+          <label class="flex items-center gap-2.5 glass-sub rounded-xl p-3 cursor-pointer">
+            <input type="checkbox" id="sg-new-delivery" checked class="w-4 h-4 rounded accent-amber-500" />
+            <span class="text-xs text-slate-200">This is also a newly delivered cylinder (resets 25-day booking timer)</span>
+          </label>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-slate-300 hover:bg-white/10">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950">Confirm Swap</button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById('swap-gas-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const swapDate = document.getElementById('sg-date').value;
+        const price = document.getElementById('sg-price').value.trim();
+        const isNewDel = document.getElementById('sg-new-delivery').checked;
+
+        const daysLasted = Math.max(1, diffDays(state.gas.connectedDate, swapDate));
+        let expenseId = null;
+        if (price && Number(price) > 0) {
+          expenseId = logExpense({
+            title: 'LPG Gas Cylinder Refill',
+            amount: Number(price),
+            category: 'gas',
+            date: swapDate
+          });
+        }
+
+        state.gas.history.unshift({
+          id: uid(),
+          startDate: state.gas.connectedDate,
+          endDate: swapDate,
+          daysLasted,
+          price: price ? Number(price) : '',
+          expenseId
+        });
+
+        state.gas.connectedDate = swapDate;
+        if (isNewDel) state.gas.lastDeliveryDate = swapDate;
+        saveState();
+        closeModal();
+        render();
+        showToast(`Swapped! Previous cylinder lasted ${daysLasted} days.`, 'amber');
+      });
+    }
+
+    function openDeliveryDatesModal() {
+      openModal(`
+        <form id="gas-dates-form" class="space-y-4">
+          <div class="flex items-start justify-between">
+            <h3 class="text-lg font-bold text-white">Delivery &amp; Connected Dates</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10">&times;</button>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Active Cylinder Connected Date</label>
+            <input type="date" id="gd-connected" value="${state.gas.connectedDate}" required class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Last Cylinder Delivery Date (for 25-day booking rule)</label>
+            <input type="date" id="gd-delivery" value="${state.gas.lastDeliveryDate}" required class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Log Refill Cost (₹) <span class="text-slate-500 font-normal">Optional — adds to Monthly Expenses</span></label>
+            <input type="number" id="gd-price" placeholder="Leave blank if already logged" min="0" step="any" class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm" />
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-slate-300 hover:bg-white/10">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-amber-500 text-slate-950">Save Dates</button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById('gas-dates-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.gas.connectedDate = document.getElementById('gd-connected').value;
+        state.gas.lastDeliveryDate = document.getElementById('gd-delivery').value;
+        const price = document.getElementById('gd-price').value.trim();
+        if (price && Number(price) > 0) {
+          logExpense({
+            title: 'LPG Gas Cylinder Delivery',
+            amount: Number(price),
+            category: 'gas',
+            date: state.gas.lastDeliveryDate
+          });
+        }
+        saveState();
+        closeModal();
+        render();
+        showToast('Gas cylinder dates updated!', 'amber');
+      });
+    }
+
+    function deleteGasHistory(id) {
+      openConfirmModal({
+        title: 'Delete Cylinder Record?',
+        message: 'Remove this past cylinder from history?',
+        confirmText: 'Delete',
+        onConfirm: () => {
+          state.gas.history = state.gas.history.filter(h => h.id !== id);
+          saveState();
+          render();
+          showToast('Deleted cylinder record.', 'amber');
+        }
+      });
+    }
+
+    // --- KITCHEN MODALS ---
+    function openLogMealModal(dateStr, type) {
+      const existing = getMealByDateAndType(dateStr, type);
+      const chips = type === 'breakfast' ? state.kitchen.breakfastChips : state.kitchen.lunchDinnerChips;
+
+      openModal(`
+        <form id="log-meal-form" class="space-y-4">
+          <div class="flex items-start justify-between">
+            <h3 class="text-lg font-bold text-white capitalize">${existing ? 'Edit' : 'Log'} ${type}</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10">&times;</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Date</label>
+              <input type="date" id="lm-date" value="${dateStr}" required class="w-full px-3 py-2 rounded-xl glass-input text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Tag</label>
+              <select id="lm-diet" class="w-full px-3 py-2 rounded-xl glass-input text-sm">
+                <option value="veg" ${(!existing || existing.diet === 'veg') ? 'selected' : ''}>Veg</option>
+                <option value="nonveg" ${existing?.diet === 'nonveg' ? 'selected' : ''}>Non-Veg</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Dish Name</label>
+            <input type="text" id="lm-dish" value="${escapeHtml(existing?.dish || '')}" placeholder="Type or tap below" required class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm" />
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+            ${chips.map(c => `
+              <button type="button" onclick="document.getElementById('lm-dish').value='${escapeHtml(c).replace(/'/g, "\\'")}'" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-emerald-500/20 text-xs text-slate-300">${escapeHtml(c)}</button>
+            `).join('')}
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Note (Optional)</label>
+            <input type="text" id="lm-note" value="${escapeHtml(existing?.note || '')}" placeholder="e.g. With coconut chutney" class="w-full px-3.5 py-2 rounded-xl glass-input text-sm" />
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-slate-300 hover:bg-white/10">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950">Save</button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById('log-meal-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        upsertMeal(
+          document.getElementById('lm-date').value,
+          type,
+          document.getElementById('lm-dish').value,
+          document.getElementById('lm-diet').value,
+          document.getElementById('lm-note').value
+        );
+        closeModal();
+        render();
+        showToast('Meal saved!', 'success');
+      });
+    }
+
+    function openQuickPickMealModal(dish, type) {
+      const today = getLocalDateStr();
+      const tomorrow = addDays(today, 1);
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-start justify-between">
+            <div>
+              <p class="text-xs font-bold uppercase text-emerald-400">${type}</p>
+              <h3 class="text-xl font-extrabold text-white">${escapeHtml(dish)}</h3>
+            </div>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10">&times;</button>
+          </div>
+          <div class="grid gap-2.5">
+            <button type="button" id="qpm-today" class="w-full py-3 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 font-bold text-sm flex justify-between">
+              <span>Set for Today</span><span class="opacity-75">${formatDisplayDate(today, false)}</span>
+            </button>
+            <button type="button" id="qpm-tmrw" class="w-full py-3 px-4 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-200 font-bold text-sm flex justify-between">
+              <span>Plan for Tomorrow</span><span class="opacity-75">${formatDisplayDate(tomorrow, false)}</span>
+            </button>
+          </div>
+        </div>
+      `);
+      const isNonVeg = /chicken|fish|omelette|egg|mutton|prawn/i.test(dish);
+      document.getElementById('qpm-today').addEventListener('click', () => {
+        upsertMeal(today, type, dish, isNonVeg ? 'nonveg' : 'veg');
+        closeModal(); render(); showToast(`Logged ${dish} for today!`, 'success');
+      });
+      document.getElementById('qpm-tmrw').addEventListener('click', () => {
+        upsertMeal(tomorrow, type, dish, isNonVeg ? 'nonveg' : 'veg');
+        closeModal(); render(); showToast(`Planned ${dish} for tomorrow!`, 'cyan');
+      });
+    }
+
+    function openSuggestBreakfastModal() {
+      const tomorrow = addDays(getLocalDateStr(), 1);
+      let dish = suggestTomorrowBreakfast();
+
+      const draw = () => {
+        const prep = getPrepNoteForDish(dish);
+        openModal(`
+          <div class="space-y-4 text-center">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase text-cyan-400">Smart Suggestion</span>
+              <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10">&times;</button>
+            </div>
+            <div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-500/15 to-cyan-500/10 border border-emerald-500/25">
+              <p class="text-xs text-slate-400">Tomorrow (${formatDisplayDate(tomorrow, false)})</p>
+              <h3 class="text-2xl sm:text-3xl font-extrabold text-white mt-1">${escapeHtml(dish)}</h3>
+              <p class="text-xs text-emerald-300 mt-2">Prep: ${escapeHtml(prep)}</p>
+            </div>
+            <div class="flex gap-2.5">
+              <button type="button" id="sug-again" class="flex-1 py-2.5 rounded-xl glass-sub hover:bg-white/10 text-sm font-semibold text-slate-200">Try Another</button>
+              <button type="button" id="sug-lock" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 text-sm font-bold">Lock It In</button>
+            </div>
+          </div>
+        `);
+        document.getElementById('sug-again').addEventListener('click', () => { dish = suggestTomorrowBreakfast(); draw(); });
+        document.getElementById('sug-lock').addEventListener('click', () => {
+          upsertMeal(tomorrow, 'breakfast', dish, /omelette/i.test(dish) ? 'nonveg' : 'veg');
+          closeModal(); render(); showToast(`Tomorrow's breakfast set: ${dish}!`, 'success');
+        });
+      };
+      draw();
+    }
+
+    function openEditPrepNoteModal(dish) {
+      const current = getPrepNoteForDish(dish);
+      openModal(`
+        <form id="prep-note-form" class="space-y-4">
+          <div class="flex items-start justify-between">
+            <h3 class="text-lg font-bold text-white">Prep Note: ${escapeHtml(dish)}</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10">&times;</button>
+          </div>
+          <textarea id="pn-text" rows="3" required class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm">${escapeHtml(current)}</textarea>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-slate-300 hover:bg-white/10">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950">Save Prep Note</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('prep-note-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.kitchen.customPrepMap[dish.toLowerCase()] = document.getElementById('pn-text').value.trim();
+        saveState(); closeModal(); render(); showToast('Prep note updated!', 'success');
+      });
+    }
+
+    function togglePrepDone(dateKey) {
+      if (!state.kitchen.prepDoneDates) state.kitchen.prepDoneDates = {};
+      state.kitchen.prepDoneDates[dateKey] = !state.kitchen.prepDoneDates[dateKey];
+      saveState();
+      render();
+      if (state.kitchen.prepDoneDates[dateKey]) showToast('Night-before prep marked done!', 'success');
+    }
+
+    function deleteMealEntry(id) {
+      state.kitchen.meals = state.kitchen.meals.filter(m => m.id !== id);
+      saveState(); render(); showToast('Meal removed.', 'success');
+    }
+
+    // --- GROCERY HANDLERS ---
+    function handleAddGrocery(e) {
+      e.preventDefault();
+      const nameEl = document.getElementById('grocery-name-input');
+      const priceEl = document.getElementById('grocery-price-input');
+      const name = nameEl.value.trim();
+      const price = priceEl.value.trim();
+      if (!name) return;
+      state.kitchen.groceries.unshift({
+        id: uid(),
+        name,
+        price: price ? Number(price) : '',
+        bought: false,
+        loggedToExpense: false
+      });
+      saveState();
+      render();
+      showToast(`Added "${name}" to restock list.`, 'success');
+    }
+
+    function toggleGroceryItem(id) {
+      const item = state.kitchen.groceries.find(g => g.id === id);
+      if (!item) return;
+      item.bought = !item.bought;
+      if (item.bought && item.price && Number(item.price) > 0 && !item.loggedToExpense) {
+        logExpense({
+          title: `Grocery: ${item.name}`,
+          amount: Number(item.price),
+          category: 'groceries',
+          date: getLocalDateStr()
+        });
+        item.loggedToExpense = true;
+        showToast(`Marked bought & logged ${formatINR(item.price)} to Expenses!`, 'success');
+      }
+      saveState();
+      render();
+    }
+
+    function deleteGroceryItem(id) {
+      state.kitchen.groceries = state.kitchen.groceries.filter(g => g.id !== id);
+      saveState(); render();
+    }
+
+    function clearCheckedGroceries() {
+      state.kitchen.groceries = state.kitchen.groceries.filter(g => !g.bought);
+      saveState(); render(); showToast('Cleared checked items.', 'success');
+    }
+
+    function openLogGroceryBillModal() {
+      openModal(`
+        <form id="groc-bill-form" class="space-y-4">
+          <div class="flex items-start justify-between">
+            <h3 class="text-lg font-bold text-white">Log Grocery Bill</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10">&times;</button>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Description</label>
+            <input type="text" id="gb-title" value="Grocery Shopping" required class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Amount (₹)</label>
+              <input type="number" id="gb-amt" placeholder="e.g. 650" min="1" step="any" required class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Date</label>
+              <input type="date" id="gb-date" value="${getLocalDateStr()}" required class="w-full px-3 py-2.5 rounded-xl glass-input text-sm" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-slate-300 hover:bg-white/10">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950">Add to Expenses</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('groc-bill-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        logExpense({
+          title: document.getElementById('gb-title').value,
+          amount: document.getElementById('gb-amt').value,
+          category: 'groceries',
+          date: document.getElementById('gb-date').value
+        });
+        closeModal(); render(); showToast('Grocery bill added to Monthly Expenses!', 'success');
+      });
+    }
+
+    // --- BILLS, EMI & EXPENSES MODALS ---
+    function openQuickExpenseModal() {
+      openModal(`
+        <form id="quick-exp-form" class="space-y-4">
+          <div class="flex items-start justify-between">
+            <h3 class="text-lg font-bold text-white">Add Quick Expense</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10">&times;</button>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Title</label>
+            <input type="text" id="qe-title" placeholder="e.g. Vegetables, Milk" required class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Amount (₹)</label>
+              <input type="number" id="qe-amt" min="1" step="any" required class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Date</label>
+              <input type="date" id="qe-date" value="${getLocalDateStr()}" required class="w-full px-3 py-2.5 rounded-xl glass-input text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Category</label>
+            <select id="qe-cat" class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm">
+              ${EXPENSE_CATEGORIES.map(c => `<option value="${c.id}" ${c.id === 'groceries' ? 'selected' : ''}>${c.label}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-slate-300 hover:bg-white/10">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-cyan-500 text-slate-950">Add Expense</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('quick-exp-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        logExpense({
+          title: document.getElementById('qe-title').value,
+          amount: document.getElementById('qe-amt').value,
+          category: document.getElementById('qe-cat').value,
+          date: document.getElementById('qe-date').value
+        });
+        closeModal(); render(); showToast('Expense logged!', 'cyan');
+      });
+    }
+
+    function deleteExpense(id) {
+      state.expenses = state.expenses.filter(e => e.id !== id);
+      saveState(); render(); showToast('Expense deleted.', 'amber');
+    }
+
+    function toggleCashbackReceived() {
+      state.emi.cashbackReceived = !state.emi.cashbackReceived;
+      saveState(); render();
+      showToast(state.emi.cashbackReceived ? `₹${state.emi.cashbackAmount} cashback credited to TV net cost!` : 'Cashback status reverted.', 'success');
+    }
+
+    function openEditEmiModal() {
+      const emi = state.emi;
+      openModal(`
+        <form id="edit-emi-form" class="space-y-4">
+          <div class="flex items-start justify-between">
+            <h3 class="text-lg font-bold text-white">Edit EMI Plan</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10">&times;</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Monthly EMI (₹)</label>
+              <input type="number" id="ee-amt" value="${emi.monthlyEmi}" required class="w-full px-3 py-2 rounded-xl glass-input text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Total EMIs</label>
+              <input type="number" id="ee-total" value="${emi.totalEmis}" min="1" max="60" required class="w-full px-3 py-2 rounded-xl glass-input text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Next EMI Due Date</label>
+            <input type="date" id="ee-next" value="${emi.nextDueDate}" required class="w-full px-3 py-2 rounded-xl glass-input text-sm" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-slate-300 hover:bg-white/10">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-violet-500 text-white">Save Plan</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('edit-emi-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.emi.monthlyEmi = Number(document.getElementById('ee-amt').value);
+        state.emi.totalEmis = Number(document.getElementById('ee-total').value);
+        state.emi.nextDueDate = document.getElementById('ee-next').value;
+        saveState(); closeModal(); render(); showToast('EMI plan updated!', 'cyan');
+      });
+    }
+
+    function openAddEditBillModal(billId) {
+      const b = billId ? state.bills.find(x => x.id === billId) : null;
+      openModal(`
+        <form id="bill-form" class="space-y-4">
+          <div class="flex items-start justify-between">
+            <h3 class="text-lg font-bold text-white">${b ? 'Edit Bill' : 'Add Recurring Bill'}</h3>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10">&times;</button>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Bill Name</label>
+            <input type="text" id="bf-name" value="${escapeHtml(b?.name || '')}" placeholder="e.g. Airtel Black" required class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Account / Plan Note</label>
+            <input type="text" id="bf-sub" value="${escapeHtml(b?.subtitle || '')}" placeholder="e.g. Account ID or plan details" class="w-full px-3.5 py-2.5 rounded-xl glass-input text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Amount (₹)</label>
+              <input type="number" id="bf-amt" value="${b?.amount ?? ''}" min="1" step="any" required class="w-full px-3 py-2.5 rounded-xl glass-input text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Next Due Date</label>
+              <input type="date" id="bf-due" value="${b?.dueDate || getLocalDateStr()}" required class="w-full px-3 py-2.5 rounded-xl glass-input text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Cycle Type</label>
+              <select id="bf-ctype" class="w-full px-3 py-2.5 rounded-xl glass-input text-sm">
+                <option value="monthly" ${(!b || b.cycleType === 'monthly') ? 'selected' : ''}>Monthly</option>
+                <option value="days" ${b?.cycleType === 'days' ? 'selected' : ''}>Custom Days</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Days (if custom)</label>
+              <input type="number" id="bf-cdays" value="${b?.cycleDays || 28}" min="1" class="w-full px-3 py-2.5 rounded-xl glass-input text-sm" />
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2">
+            ${b ? `<button type="button" id="bf-del" class="px-3 py-2 rounded-xl text-xs font-bold text-rose-400 hover:bg-rose-500/10">Delete</button>` : '<span></span>'}
+            <div class="flex gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-slate-300 hover:bg-white/10">Cancel</button>
+              <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-cyan-500 text-slate-950">Save</button>
+            </div>
+          </div>
+        </form>
+      `);
+
+      if (b) {
+        document.getElementById('bf-del').addEventListener('click', () => {
+          state.bills = state.bills.filter(x => x.id !== b.id);
+          saveState(); closeModal(); render(); showToast('Bill deleted.', 'amber');
+        });
+      }
+
+      document.getElementById('bill-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const data = {
+          name: document.getElementById('bf-name').value.trim(),
+          subtitle: document.getElementById('bf-sub').value.trim(),
+          amount: Number(document.getElementById('bf-amt').value),
+          dueDate: document.getElementById('bf-due').value,
+          cycleType: document.getElementById('bf-ctype').value,
+          cycleDays: Number(document.getElementById('bf-cdays').value) || 28,
+          category: 'bills',
+          actionLabel: b?.actionLabel || 'Mark Paid'
+        };
+        if (b) Object.assign(b, data);
+        else state.bills.push({ id: uid(), ...data });
+        saveState(); closeModal(); render(); showToast('Bill saved!', 'cyan');
+      });
+    }
+
+    // --- BACKUP / RESTORE MODAL ---
+    function openBackupModal() {
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-start justify-between">
+            <div>
+              <h3 class="text-lg font-bold text-white">Backup &amp; Restore</h3>
+              <p class="text-xs text-slate-400 mt-0.5">All data is saved privately in your browser</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10">&times;</button>
+          </div>
+          <div class="space-y-2.5">
+            <button type="button" id="bk-export" class="w-full py-3 px-4 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-200 font-bold text-sm flex justify-between items-center">
+              <span>Export JSON Backup</span><span>&darr;</span>
+            </button>
+            <label class="w-full py-3 px-4 rounded-xl glass-sub hover:bg-white/10 text-slate-200 font-bold text-sm flex justify-between items-center cursor-pointer">
+              <span>Import JSON Backup</span><span>&uarr;</span>
+              <input type="file" id="bk-import" accept="application/json,.json" class="hidden" />
+            </label>
+            <button type="button" id="bk-reset" class="w-full py-3 px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 font-bold text-sm flex justify-between items-center">
+              <span>Reset to Default Data</span><span>&#8634;</span>
+            </button>
+          </div>
+        </div>
+      `);
+
+      document.getElementById('bk-export').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `homepulse-v2-backup-${getLocalDateStr()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Backup exported!', 'success');
+      });
+
+      document.getElementById('bk-import').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!parsed.gas || !parsed.kitchen || !parsed.emi) throw new Error('Invalid');
+            state = parsed;
+            saveState(); closeModal(); render();
+            showToast('Backup restored!', 'success');
+          } catch {
+            showToast('Invalid HomePulse JSON file.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('bk-reset').addEventListener('click', () => {
+        openConfirmModal({
+          title: 'Reset to Defaults?',
+          message: 'This will restore the Dec 1, 2026 starter data for Gas, Kitchen, Sony BRAVIA 2 EMI, and Airtel bills.',
+          confirmText: 'Reset',
+          onConfirm: () => {
+            state = createInitialState();
+            saveState(); render();
+            showToast('Reset to defaults.', 'amber');
+          }
+        });
+      });
+    }
+
+    // ==========================================================================
+    // BOOTSTRAP
+    // ==========================================================================
+
+    document.addEventListener('DOMContentLoaded', () => {
+      state = loadState();
+      selectedMonth = getLocalDateStr().slice(0, 7);
+
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('btn-open-backup').addEventListener('click', openBackupModal);
+
+      document.getElementById('modal-overlay').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-overlay') closeModal();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeModal();
+      });
+
+      render();
+    });
+  </script>
+</body>
+</html>
